@@ -1,22 +1,32 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Manga Summary Video Generator API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: cookies
+    description: Gemini cookie management
+  - name: sources
+    description: Manga source management
+  - name: voices
+    description: TTS voice management
+  - name: search
+    description: Manga search
+  - name: manga
+    description: Manga data
+  - name: jobs
+    description: Video generation jobs
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +34,341 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /cookies/save:
+    post:
+      operationId: saveCookies
+      tags: [cookies]
+      summary: Save Gemini cookies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CookieInput"
+      responses:
+        "200":
+          description: Cookies saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /cookies:
+    delete:
+      operationId: deleteCookies
+      tags: [cookies]
+      summary: Delete saved cookies
+      responses:
+        "200":
+          description: Cookies deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationResult"
+
+  /cookies/validate:
+    get:
+      operationId: validateCookies
+      tags: [cookies]
+      summary: Validate Gemini cookies
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CookieValidation"
+
+  /sources:
+    get:
+      operationId: getSources
+      tags: [sources]
+      summary: List all manga sources and their status
+      responses:
+        "200":
+          description: Sources list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MangaSource"
+
+  /sources/{name}/status:
+    get:
+      operationId: getSourceStatus
+      tags: [sources]
+      summary: Check if a specific source is online
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Source status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MangaSource"
+
+  /voices:
+    get:
+      operationId: getVoices
+      tags: [voices]
+      summary: Get available Arabic TTS voices
+      responses:
+        "200":
+          description: Voices list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Voice"
+
+  /search:
+    post:
+      operationId: searchManga
+      tags: [search]
+      summary: Search manga across selected sources
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchInput"
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MangaResult"
+
+  /manga/{source}/{id}/chapters:
+    get:
+      operationId: getMangaChapters
+      tags: [manga]
+      summary: Get chapters for a manga
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Chapter list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Chapter"
+
+  /generate:
+    post:
+      operationId: generateVideo
+      tags: [jobs]
+      summary: Start async video generation job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateInput"
+      responses:
+        "200":
+          description: Job started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStarted"
+
+  /job/{jobId}:
+    get:
+      operationId: getJobStatus
+      tags: [jobs]
+      summary: Poll job status and progress
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatus"
+
+  /download/{jobId}:
+    get:
+      operationId: downloadVideo
+      tags: [jobs]
+      summary: Download the generated video
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: MP4 video file
+          content:
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    CookieInput:
+      type: object
+      required: [cookies]
+      properties:
+        cookies:
+          type: string
+          description: Raw Netscape cookie string or key=value pairs
+
+    OperationResult:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    CookieValidation:
+      type: object
+      required: [valid]
+      properties:
+        valid:
+          type: boolean
+        message:
+          type: string
+
+    MangaSource:
+      type: object
+      required: [name, label, online]
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        online:
+          type: boolean
+        description:
+          type: ["string", "null"]
+
+    Voice:
+      type: object
+      required: [id, label, dialect]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        dialect:
+          type: string
+        gender:
+          type: string
+
+    SearchInput:
+      type: object
+      required: [query, sources]
+      properties:
+        query:
+          type: string
+        sources:
+          type: array
+          items:
+            type: string
+
+    MangaResult:
+      type: object
+      required: [id, title, source]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        source:
+          type: string
+        coverUrl:
+          type: ["string", "null"]
+        type:
+          type: ["string", "null"]
+          description: manga / manhwa / manhua
+
+    Chapter:
+      type: object
+      required: [id, title, number]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        number:
+          type: number
+        publishedAt:
+          type: ["string", "null"]
+
+    GenerateInput:
+      type: object
+      required: [mangaId, chapterId, source, voice]
+      properties:
+        mangaId:
+          type: string
+        chapterId:
+          type: string
+        source:
+          type: string
+        voice:
+          type: string
+        mangaTitle:
+          type: string
+
+    JobStarted:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: string
+
+    JobStatus:
+      type: object
+      required: [status, progress]
+      properties:
+        status:
+          type: string
+          enum: [pending, processing, done, error]
+        progress:
+          type: integer
+        step:
+          type: ["string", "null"]
+        videoPath:
+          type: ["string", "null"]
+        error:
+          type: ["string", "null"]

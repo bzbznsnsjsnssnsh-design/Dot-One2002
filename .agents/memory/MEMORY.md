@@ -1,0 +1,1 @@
+- [Vite dev server in workflows](vite-workflow-issue.md) — Vite exits immediately in artifact-managed workflows; serve built static files from FastAPI on port 8080 instead.
